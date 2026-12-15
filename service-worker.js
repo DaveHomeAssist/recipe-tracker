@@ -1,4 +1,4 @@
-const CACHE_VERSION = '2026-11-26-13';
+const CACHE_VERSION = '2026-12-15-1';
 const CACHE_NAME = `recipe-journal-${CACHE_VERSION}`;
 const APP_SHELL = [
   './',
@@ -11,12 +11,17 @@ const APP_SHELL = [
   './src/journal-theme.js',
   './manifest.webmanifest',
   './favicon.svg',
+  './assets/kitchen/meal-plan.webp',
+  './assets/kitchen/shopping-list.webp',
+  './assets/kitchen/pantry.webp',
+  './assets/kitchen/timer.webp',
   './assets/recipe-library/banner-light.webp',
   './assets/recipe-library/banner-dark.webp',
   './assets/recipe-library/card-placeholder.webp',
   './assets/recipe-library/no-search-results.webp',
   './src/recipe-lib.js',
   './src/recipe-render.js',
+  './src/recipe-prefs.js',
   './src/thanksgiving.js',
   './src/recipe-schema.js',
   './src/seed-images.js',
