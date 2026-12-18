@@ -1,5 +1,13 @@
 # Changelog
 
+
+## 2026-12-18 — Nightly backup schedule restored
+
+### Changed
+- **Backup schedule restored** (`.github/workflows/backup.yml`): nightly run at 07:17 UTC is back.
+- Scheduled runs now skip with a warning, instead of failing, while `NOTION_ACCESS_TOKEN` is unset; manual runs still fail loudly.
+- `NOTION_DATA_SOURCE_ID` defaults to the family `DB | Recipes` data source, so `NOTION_ACCESS_TOKEN` is the only secret still required.
+
 ## 2026-11-27
 
 - Added a local, dismissible Continue card for the most recently opened recipe.

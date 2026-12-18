@@ -4,7 +4,8 @@ name: Nightly Notion backup
 #
 # Required repository secrets:
 #   NOTION_ACCESS_TOKEN        Notion integration token (PAT)
-#   NOTION_DATA_SOURCE_ID      target data source id
+#   NOTION_DATA_SOURCE_ID      target data source id (optional; defaults to the
+#                              family DB | Recipes data source below)
 #   BACKUP_DESTINATION         'local' | 's3' | 'blob'    (defaults to 'local')
 #   BACKUP_BUCKET, BACKUP_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 #                              (only when BACKUP_DESTINATION=s3)
@@ -15,7 +16,8 @@ name: Nightly Notion backup
 # s3 / blob modes are the production targets.
 
 on:
-
+  schedule:
+    - cron: '17 7 * * *' # 07:17 UTC daily = 03:17 ET in summer, 02:17 ET in winter
   workflow_dispatch:
 
 permissions:
@@ -31,7 +33,8 @@ jobs:
     timeout-minutes: 10
     env:
       NOTION_ACCESS_TOKEN: ${{ secrets.NOTION_ACCESS_TOKEN }}
-      NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
+      # Not a credential: useless without NOTION_ACCESS_TOKEN.
+      NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID || 'e7d1db52-9389-45d3-8fbe-9a04b0e432d5' }}
       BACKUP_DESTINATION: ${{ secrets.BACKUP_DESTINATION }}
       BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
       BACKUP_REGION: ${{ secrets.BACKUP_REGION }}
@@ -54,6 +57,7 @@ jobs:
           echo "BACKUP_DESTINATION=$destination" >> "$GITHUB_ENV"
 
       - name: Validate backup configuration
+        id: validate
         shell: bash
         run: |
           missing=()
@@ -71,27 +75,40 @@ jobs:
           esac
 
           if (( ${#missing[@]} > 0 )); then
+            # Scheduled runs skip (with a warning) until secrets exist, so the
+            # nightly job starts working the moment they're added without
+            # failing every night before then. Manual runs still fail loudly.
+            if [[ "${{ github.event_name }}" == "schedule" ]]; then
+              echo "::warning::Backup skipped, missing configuration: ${missing[*]}"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::error::Missing required backup configuration: ${missing[*]}"
             exit 1
           fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node
+        if: ${{ steps.validate.outputs.skip != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
 
       - name: Install
+        if: ${{ steps.validate.outputs.skip != 'true' }}
         run: npm ci
 
       - name: Run backup
+        if: ${{ steps.validate.outputs.skip != 'true' }}
         run: node scripts/backup_notion.mjs
 
       - name: Verify backup is restorable
+        if: ${{ steps.validate.outputs.skip != 'true' }}
         run: node scripts/verify_backup.mjs backups/latest.json
 
       - name: Upload local artifact (local mode only)
-        if: ${{ steps.backup_mode.outputs.destination == 'local' }}
+        if: ${{ steps.validate.outputs.skip != 'true' && steps.backup_mode.outputs.destination == 'local' }}
         uses: actions/upload-artifact@v4
         with:
           name: recipes-backup-${{ github.run_id }}
